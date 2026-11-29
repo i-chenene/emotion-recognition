@@ -1,105 +1,94 @@
 # Facial Expression Recognition with CNNs
 
-<p align="center">
-  <img src="app_demo.png" width="40%" alt="Real-time emotion recognition demo">
-</p>
+A facial expression recognition project developed by two students using PyTorch and OpenCV. The goal was to train a CNN from scratch on FER2013 and use it to classify facial expressions in real time through a webcam.
 
-## What this is
+Our model achieved **73% test accuracy** on a 5-class subset of FER2013.
 
-A CNN that classifies facial expressions in real-time from a webcam feed. Built with **PyTorch** on the **FER2013 dataset** (restricted to 5 emotion classes), reaching **73% accuracy**.
+## Dataset
 
-Built as a duo project.
+We used FER2013, a dataset of 48×48 grayscale facial images. Although the original dataset contains seven expression classes, we decided to work with five:
 
-> **Input:** 48×48 grayscale face crop → **Output:** predicted emotion + confidence scores for anger, happiness, sadness, surprise, neutral.
+- Angry
+- Happy
+- Sad
+- Surprise
+- Neutral
 
----
+We excluded fear and disgust because of the difficulties associated with their representation and annotation in the dataset.
 
-## Why 5 classes instead of 7?
+## Model architecture
 
-FER2013 originally has 7 emotion labels, but "disgust" and "fear" are severely underrepresented and frequently mislabeled even by humans. Dropping them reduced label noise and let us focus on classes where the model could actually learn meaningful features a deliberate tradeoff between coverage and reliability.
+We implemented a CNN consisting of four convolutional blocks followed by three fully connected layers.
 
----
+Each convolutional block contains two convolutions with batch normalization and ReLU activations, followed by max pooling and dropout.
 
-## Architecture
+| Block | Filters | Dropout |
+|-------|---------|---------|
+| 1 | 64 | 0.25 |
+| 2 | 128 | 0.25 |
+| 3 | 256 | 0.35 |
+| 4 | 512 | 0.40 |
 
-Four convolutional blocks → flatten → three dense layers. Nothing exotic, but carefully regularized:
+The resulting 512×3×3 feature map is flattened and passed through the fully connected layers, with a dropout rate of 0.5.
 
-| Block | Filters | Structure | Dropout |
-|:------|:--------|:----------|:--------|
-| 1 | 64  | (Conv3×3 → BN → ReLU) ×2 + MaxPool | 0.25 |
-| 2 | 128 | (Conv3×3 → BN → ReLU) ×2 + MaxPool | 0.25 |
-| 3 | 256 | (Conv3×3 → BN → ReLU) ×2 + MaxPool | 0.35 |
-| 4 | 512 | (Conv3×3 → BN → ReLU) ×2 + MaxPool | 0.40 |
+![CNN Model Architecture](CNN%20Model%20Architecture.png)
 
-The FC head takes the flattened 512×3×3 feature map through three dense layers with **0.5 dropout** between them. Final layer outputs raw logits (softmax at inference).
+We initially experimented with a smaller network containing two convolutional blocks before progressively increasing its depth. We also experimented with different dropout rates to reduce overfitting.
 
-<p align="center">
-  <b>Model architecture</b><br>
-  <img src="CNN Model Architecture.png" width="70%" alt="CNN Model Architecture">
-</p>
+## Training
 
-**Why this design:** We started with 2 blocks and scaled up empirically. The increasing dropout per block (0.25 → 0.40) was our main weapon against overfitting on such a small, noisy dataset — uniform dropout across blocks gave worse val accuracy.
+The model was trained from scratch using:
 
----
-
-## Training details
-
-- **Loss:** Cross-Entropy
+- **Framework:** PyTorch
+- **Loss function:** Cross-Entropy
 - **Optimizer:** Adam with weight decay
-- **Augmentation:** random horizontal flips + small rotations — kept conservative since aggressive augmentation on 48×48 images destroyed too much facial structure
-- **Normalization:** dataset-level mean/std (not ImageNet stats, since we're working with grayscale faces)
+- **Data augmentation:** Random horizontal flips and small rotations
+- **Normalization:** Dataset mean and standard deviation
 
----
+We kept data augmentation relatively simple given the low resolution of the input images.
 
 ## Results
 
-**73% test accuracy** on our 5-class subset.
+The model achieved **73% accuracy on the test set**.
 
-Per-class breakdown (what we observed):
-- **Happy** and **Surprise** are the easiest — distinct facial features (smile, open mouth)
-- **Sad** vs **Neutral** is the hardest boundary — subtle differences at 48×48
-- **Angry** is often confused with **Sad** due to similar brow patterns
+During our experiments, we noticed that happy and surprised expressions were generally easier to recognize, while the model struggled more with distinguishing sadness from neutral expressions.
 
-For context, published results on the full 7-class FER2013 top out around 75% even with much deeper architectures. On a 5-class subset with a relatively shallow CNN, 73% is a solid baseline.
+Angry expressions were also sometimes misclassified as sad.
 
----
+## Real-time facial expression recognition
 
-## Real-time demo
+Once the model was trained, we integrated it into a real-time webcam application using OpenCV.
 
-The most fun part of this project. We built a pipeline that runs the model live on webcam input:
+The pipeline is fairly simple:
 
-1. **Face detection** with OpenCV Haar cascades on each frame
-2. **Crop + preprocess** the detected face ROI (same normalization as training)
-3. **Inference** through the CNN
-4. **Overlay** predicted emotion + probability bars directly on the video feed
+1. Detect faces using Haar cascades.
+2. Crop and preprocess each detected face.
+3. Feed the image into the trained CNN.
+4. Display the predicted expression and class probabilities on the video feed.
 
-It runs smoothly on CPU. Main failure cases: extreme head poses, poor lighting, and partial occlusions — all expected given the training data distribution.
+The application runs on CPU without requiring a GPU.
 
----
+## Limitations and possible improvements
 
-## Honest limitations
+The model is sensitive to lighting conditions, head orientation and partial facial occlusion. The low resolution and annotation quality of FER2013 are also important limitations.
 
-- **FER2013 is a rough dataset.** 48×48 grayscale with inconsistent labeling. The accuracy ceiling is real.
-- **No attention mechanism.** The model treats the whole face equally — adding spatial attention to focus on discriminative regions (eyes, mouth) would likely help.
-- **Haar cascades are outdated** for face detection. MTCNN or RetinaFace would give better crops, especially on edge cases.
-- **We didn't try transfer learning.** Fine-tuning a pretrained backbone (even something small like MobileNet) would probably beat our CNN with less training time.
+If we were to continue this project, some directions worth exploring would be:
 
-These aren't just "future work" bullet points they're the things we'd actually do if we continued the project.
+- Using a more recent face detector, such as MTCNN or RetinaFace.
+- Comparing our CNN with pretrained architectures.
+- Experimenting with spatial attention mechanisms.
+- Evaluating the model on other facial expression datasets.
 
----
-
-## Try it yourself
+## Running the project
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/i-chenene/Emotion-recognition/blob/main/emotion_rec.ipynb)
 
-Click the badge to open the notebook in Colab. The first cell downloads the dataset and pretrained weights from Google Drive automatically.
+The notebook contains the training and inference pipeline. The first cell automatically downloads the dataset and trained model weights from Google Drive.
 
-**Quick run (skip training):** only run cells 1-2-3-6-7-9-14-15.
-
----
+To run the project without retraining the model, execute cells **1, 2, 3, 6, 7, 9, 14 and 15**.
 
 ## References
 
-1. Zhang, K. et al. (2016). *Joint Face Detection and Alignment using Multi-task Cascaded Convolutional Networks*. [arXiv:1604.02878](https://arxiv.org/abs/1604.02878)
-2. [FER2013 dataset on Kaggle](https://www.kaggle.com/datasets/msambare/fer2013)
-3. Białek, C., Matiolański, A. & Grega, M. (2023). *An Efficient Approach to Face Emotion Recognition with Convolutional Neural Networks*. [Electronics, 12(12)](https://www.mdpi.com/2079-9292/12/12/2707)
+- Zhang et al. (2016). [Joint Face Detection and Alignment Using Multitask Cascaded Convolutional Networks](https://arxiv.org/abs/1604.02878).
+- [FER2013 dataset](https://www.kaggle.com/datasets/msambare/fer2013).
+- Białek et al. (2023). [An Efficient Approach to Face Emotion Recognition with Convolutional Neural Networks](https://www.mdpi.com/2079-9292/12/12/2707).
