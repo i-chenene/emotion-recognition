@@ -1,91 +1,76 @@
 # Facial Expression Recognition with CNNs
 
-A facial expression recognition project developed by two students using PyTorch and OpenCV. The goal was to train a CNN from scratch on FER2013 and use it to classify facial expressions in real time through a webcam.
+![A smiling face goes through a CNN. Four blocks shrink it to a 3 by 3 grid, and the happy face lights up among the five outputs.](facial-emotion-recognition.png)
 
-Our model achieved **73% test accuracy** on a 5-class subset of FER2013.
+*Our network, with its real dimensions. The face is a drawing, not a prediction.*
 
-## Dataset
+Can a CNN trained from scratch read an expression from a 48×48 face? Maxime Clere-Hamelin and I trained one on FER2013, then ran it live on a webcam. It reaches **73.2% accuracy** on the test set. Always answering "happy", the most frequent class, would give 29.4%.
 
-We used FER2013, a dataset of 48×48 grayscale facial images. Although the original dataset contains seven expression classes, we decided to work with five:
+## Data
 
-- Angry
-- Happy
-- Sad
-- Surprise
-- Neutral
+[FER2013](https://www.kaggle.com/datasets/msambare/fer2013) contains 48×48 grayscale faces labeled with seven expressions. We kept five of them: angry, happy, neutral, sad and surprised. We left out fear and disgust, which are poorly represented or inconsistently labeled.
 
-We excluded fear and disgust because of the difficulties associated with their representation and annotation in the dataset.
+## Architecture
 
-## Model architecture
+The network has four convolutional blocks. Each one applies two 3×3 convolutions, with batch normalization and ReLU, then 2×2 max pooling and dropout.
 
-We implemented a CNN consisting of four convolutional blocks followed by three fully connected layers.
+| Block | Channels | Output | Receptive field | Dropout |
+| :---: | ---: | ---: | ---: | ---: |
+| 1 | 64 | 24×24 | 6×6 | 0.25 |
+| 2 | 128 | 12×12 | 16×16 | 0.25 |
+| 3 | 256 | 6×6 | 36×36 | 0.35 |
+| 4 | 512 | 3×3 | 76×76 | 0.40 |
 
-Each convolutional block contains two convolutions with batch normalization and ReLU activations, followed by max pooling and dropout.
+We started with two blocks and made the network deeper step by step. The receptive field shows why depth matters here. After two blocks, a unit sees a 16×16 patch, about the size of an eye. But an expression involves the eyes, the eyebrows and the mouth together. It takes the fourth block for every unit to see practically the whole face.
 
-| Block | Filters | Dropout |
-|-------|---------|---------|
-| 1 | 64 | 0.25 |
-| 2 | 128 | 0.25 |
-| 3 | 256 | 0.35 |
-| 4 | 512 | 0.40 |
-
-The resulting 512×3×3 feature map is flattened and passed through the fully connected layers, with a dropout rate of 0.5.
-
-![CNN Model Architecture](CNN%20Model%20Architecture.png)
-
-We initially experimented with a smaller network containing two convolutional blocks before progressively increasing its depth. We also experimented with different dropout rates to reduce overfitting.
+The 512×3×3 output is flattened and goes through three hidden layers of 1024, 512 and 128 units, with a dropout of 0.5 after the first two, then a layer with five outputs. The network has 10 million parameters, almost half of them in the first fully connected layer.
 
 ## Training
 
-The model was trained from scratch using:
+We trained it for 50 epochs with Adam (learning rate 0.001, weight decay 0.0001), a cross-entropy loss and batches of 16. The images are normalized with the mean and standard deviation of the training set. They are too small for heavy augmentation, so we only used random horizontal flips and contrast jitter.
 
-- **Framework:** PyTorch
-- **Loss function:** Cross-Entropy
-- **Optimizer:** Adam with weight decay
-- **Data augmentation:** Random horizontal flips and small rotations
-- **Normalization:** Dataset mean and standard deviation
-
-We kept data augmentation relatively simple given the low resolution of the input images.
+At the last epoch, the loss is 0.68 on the training set (with dropout on) and 0.72 on the test set, so there is little overfitting.
 
 ## Results
 
-The model achieved **73% accuracy on the test set**.
+The overall accuracy hides large differences between expressions.
 
-During our experiments, we noticed that happy and surprised expressions were generally easier to recognize, while the model struggled more with distinguishing sadness from neutral expressions.
+| Expression | Test images | Recall |
+| --- | ---: | ---: |
+| Happy | 1,774 | 88.0% |
+| Surprised | 831 | 79.9% |
+| Neutral | 1,233 | 74.6% |
+| Sad | 1,247 | 59.4% |
+| Angry | 958 | 56.4% |
+| Mean over the classes | 6,043 | 71.7% |
 
-Angry expressions were also sometimes misclassified as sad.
+Class frequency only explains part of this. Happy is both the most frequent class and the best recognized, but surprised is the rarest and still comes second. What seems to matter more is how much an expression changes the face. A wide smile or an open mouth is still visible at 48×48. Sadness and anger rely on subtler cues: the network confuses sad and neutral faces, and takes some angry faces for sad ones.
 
-## Real-time facial expression recognition
+## Live demo
 
-Once the model was trained, we integrated it into a real-time webcam application using OpenCV.
+On every frame, OpenCV detects faces with a Haar cascade. We keep the largest one, turn it into a normalized 48×48 grayscale crop and pass it to the network. The predicted class and its softmax probability are drawn above the face. It runs without a GPU.
 
-The pipeline is fairly simple:
+The demo struggles with bad lighting, turned heads and partly hidden faces.
 
-1. Detect faces using Haar cascades.
-2. Crop and preprocess each detected face.
-3. Feed the image into the trained CNN.
-4. Display the predicted expression and class probabilities on the video feed.
+## Limits and next steps
 
-The application runs on CPU without requiring a GPU.
+- FER2013 is noisy and low resolution, which limits any model trained on it.
+- We followed the test loss during training. We report the last epoch, not the best one, but a separate validation split would be cleaner.
+- Next, we'd replace the Haar cascade with MTCNN or RetinaFace, compare our network with pretrained backbones, try spatial attention and evaluate on other datasets.
 
-## Limitations and possible improvements
+## Run it
 
-The model is sensitive to lighting conditions, head orientation and partial facial occlusion. The low resolution and annotation quality of FER2013 are also important limitations.
+You need PyTorch, torchvision, OpenCV and Matplotlib. Download `Data` and `Emotion_recognition_net.pth` from [Google Drive](https://drive.google.com/drive/folders/18dw24emFGjEXr_IT94lGFjvt7DDR2kBM), put them next to [`emotion_rec.ipynb`](emotion_rec.ipynb), then run the cells you need. Only code cells are counted.
 
-If we were to continue this project, some directions worth exploring would be:
+| Goal | Code cells |
+| --- | --- |
+| Try the webcam demo with our weights | 3, 7, 14, 15 |
+| Train the network | 3, then 6 to 11 |
+| Measure the recall of each class after training | 12, 13 |
 
-- Using a more recent face detector, such as MTCNN or RetinaFace.
-- Comparing our CNN with pretrained architectures.
-- Experimenting with spatial attention mechanisms.
-- Evaluating the model on other facial expression datasets.
+The webcam demo has to run on your own computer. For training, you can also use Colab.
 
-## Running the project
-
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/i-chenene/Emotion-recognition/blob/main/emotion_rec.ipynb)
-
-The notebook contains the training and inference pipeline. The first cell automatically downloads the dataset and trained model weights from Google Drive.
-
-To run the project without retraining the model, execute cells **1, 2, 3, 6, 7, 9, 14 and 15**.
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/i-chenene/emotion-recognition/blob/main/emotion_rec.ipynb)
 
 ## References
 
