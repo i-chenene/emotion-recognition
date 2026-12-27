@@ -8,7 +8,7 @@ Can a CNN trained from scratch read an expression from a 48×48 face? Maxime Cle
 
 ## Data
 
-[FER2013](https://www.kaggle.com/datasets/msambare/fer2013) contains 48×48 grayscale faces labeled with seven expressions. We kept five of them: angry, happy, neutral, sad and surprised. We left out fear and disgust, which are poorly represented or inconsistently labeled.
+[FER2013](https://www.kaggle.com/datasets/ananthu017/emotion-detection-fer) contains 48×48 grayscale faces labeled with seven expressions. We kept five of them: angry, happy, neutral, sad and surprised. We left out fear and disgust, which are poorly represented or inconsistently labeled. That leaves 24,176 images for training and 6,043 for testing.
 
 ## Architecture
 
@@ -60,7 +60,7 @@ The demo struggles with bad lighting, turned heads and partly hidden faces.
 
 ## Run it
 
-You need PyTorch, torchvision, OpenCV and Matplotlib. Download `Data` and `Emotion_recognition_net.pth` from [Google Drive](https://drive.google.com/drive/folders/18dw24emFGjEXr_IT94lGFjvt7DDR2kBM), put them next to [`emotion_rec.ipynb`](emotion_rec.ipynb), then run the cells you need. Only code cells are counted.
+You need PyTorch, torchvision and Matplotlib. Open [`emotion_rec.ipynb`](emotion_rec.ipynb) and run code cell 1 first. It installs OpenCV 4 and downloads FER2013 and our trained weights. Then run the cells you need. Only code cells are counted.
 
 | Goal | Code cells |
 | --- | --- |
@@ -75,5 +75,5 @@ The webcam demo has to run on your own computer. For training, you can also use 
 ## References
 
 - Zhang et al. (2016). [Joint Face Detection and Alignment Using Multitask Cascaded Convolutional Networks](https://arxiv.org/abs/1604.02878).
-- [FER2013 dataset](https://www.kaggle.com/datasets/msambare/fer2013).
+- [FER2013 dataset](https://www.kaggle.com/datasets/ananthu017/emotion-detection-fer).
 - Białek et al. (2023). [An Efficient Approach to Face Emotion Recognition with Convolutional Neural Networks](https://www.mdpi.com/2079-9292/12/12/2707).
